@@ -1,0 +1,100 @@
+# Build Android APK
+#
+# Wraps the NICEGRAFIXPHOTO website (index.html, styles.css, script.js in the
+# repo root) in a minimal Android WebView app and builds an APK on GitHub's
+# runners. The Android project is scaffolded inside this workflow, so this
+# YAML is the only extra file the repo needs.
+#
+# NOTE: this builds a DEBUG APK — good for testing and sharing directly
+# (install it on a phone with "install unknown apps" allowed). It is NOT a
+# signed release build. For the Play Store you need a signed release AAB/APK:
+# create a keystore, store it (base64) and its passwords as GitHub Actions
+# secrets, then add a signing config + assembleRelease/bundleRelease step.
+#
+# How to get the APK: repo > Actions tab > "Build Android APK" > latest run
+# > download the "nicegrafixphoto-apk" artifact (kept for 30 days).
+# You can also start a build manually: Actions > Build Android APK > Run workflow.
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Scaffold Android WebView app
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/java/com/nicegrafixphoto/app
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/drawable-anydpi-v26
+          mkdir -p app/src/main/assets
+
+           ---- Gradle settings ----
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "NICEGRAFIXPHOTO"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.nicegrafixphoto.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'com.nicegrafixphoto.app'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                  }
+					}
